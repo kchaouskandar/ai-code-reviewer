@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { reviewWithAi } from "../src/ai-reviewer.ts";
 import { loadCases } from "../bench/cases.ts";
 import { addedLines, parsePatch, type FileDiff } from "../src/diff.ts";
+import { clean } from "../src/review.ts";
 import { redact, scanSecrets } from "../src/secrets.ts";
 
 const fileOf = (...lines: string[]): FileDiff => ({
@@ -137,4 +138,10 @@ test("benchmark: all cases are well formed", () => {
     assert.equal(c.hasBug, c.bugLines.length > 0, c.id);
     assert.ok(!c.file.lines.some((l) => l.text.includes("§")), c.id);
   }
+});
+
+test("comments: code stays readable, HTML and mentions do not work", () => {
+  assert.equal(clean("change to `i < n`"), "change to `i < n`");
+  for (const bad of ["<img src=x>", "</details>", "<!-- hidden -->", "@everyone", "[a](http://evil.test)"])
+    assert.ok(!clean(bad).includes(bad), bad);
 });

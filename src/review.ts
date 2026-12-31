@@ -65,9 +65,12 @@ function fingerprint(finding: Finding, files: FileDiff[]): string {
 const format = (finding: Finding) =>
   `**${finding.severity.toUpperCase()}: ${clean(finding.title)}**\n\n${clean(finding.explanation)}`;
 
-/** AI text is influenced by untrusted code: no mentions, images, links or hidden HTML. */
-const clean = (text: string) =>
-  text.replaceAll("<", "&lt;").replaceAll("](", "] (").replaceAll("://", ":\u200B//").replaceAll("@", "@\u200B");
+/**
+ * AI text is influenced by untrusted code: no mentions, images, links or hidden HTML.
+ * An invisible space breaks them. "&lt;" would be shown as is inside code, and "i < n" must stay readable.
+ */
+export const clean = (text: string) =>
+  text.replace(/<(?=[a-z/!?])/gi, "<\u200B").replaceAll("](", "] (").replaceAll("://", ":\u200B//").replaceAll("@", "@\u200B");
 
 function summarise(posted: number, total: number, notReviewed: string[]): string {
   let text = posted === 0 ? "No new problems found." : `${posted} problem(s) to check.`;
