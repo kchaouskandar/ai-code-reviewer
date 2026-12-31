@@ -1,0 +1,346 @@
+# Format: "=== id | file | bug or clean | what is wrong". A line ending in § contains the bug.
+=== off-by-one | Stats.cs | bug | index goes one past the end
+public static int Sum(int[] values)
+{
+    var total = 0;
+    for (var i = 0; i <= values.Length; i++) §
+        total += values[i]; §
+    return total;
+}
+=== int-division | Ratio.cs | bug | integer division always gives 0 or 1
+public static double SuccessRate(int passed, int total)
+{
+    if (total == 0) return 0;
+    return passed / total; §
+}
+=== sql-injection-cs | UserRepository.cs | bug | user input in SQL text
+public User? FindByEmail(SqlConnection db, string email)
+{
+    using var cmd = db.CreateCommand();
+    cmd.CommandText = "SELECT Id, Name FROM Users WHERE Email = '" + email + "'"; §
+    using var reader = cmd.ExecuteReader();
+    return reader.Read() ? new User(reader.GetInt32(0), reader.GetString(1)) : null;
+}
+=== null-deref | OrderService.cs | bug | FirstOrDefault can return null
+public decimal GetOrderTotal(List<Order> orders, int id)
+{
+    var order = orders.FirstOrDefault(o => o.Id == id);
+    return order.Total; §
+}
+=== async-void-loop | Mailer.cs | bug | ForEach does not wait for async work
+public async Task SendAllAsync(List<string> recipients)
+{
+    recipients.ForEach(async r => await _smtp.SendAsync(r)); §
+    await _log.WriteAsync("All emails sent");
+}
+=== modify-while-iterating-cs | Cleanup.cs | bug | list changed during foreach
+public void RemoveExpired(List<Session> sessions)
+{
+    foreach (var s in sessions)
+    {
+        if (s.ExpiresAt < DateTime.UtcNow)
+            sessions.Remove(s); §
+    }
+}
+=== lost-update | Counter.cs | bug | increment is not atomic across threads
+public class HitCounter
+{
+    private int _hits;
+    // Called from many request threads at once.
+    public void Hit() => _hits++; §
+    public int Hits => _hits;
+}
+=== password-plain-hash | Passwords.cs | bug | fast unsalted MD5 for passwords
+public static string HashPassword(string password)
+{
+    var bytes = MD5.HashData(Encoding.UTF8.GetBytes(password)); §
+    return Convert.ToHexString(bytes);
+}
+=== path-traversal-cs | FilesController.cs | bug | file name can escape the folder
+[HttpGet("download")]
+public IActionResult Download(string name)
+{
+    var path = Path.Combine("/srv/app/uploads", name); §
+    return PhysicalFile(path, "application/octet-stream"); §
+}
+=== missing-await | Accounts.cs | bug | save is never awaited
+public async Task<bool> DeactivateAsync(int id)
+{
+    var account = await _db.Accounts.FindAsync(id);
+    if (account is null) return false;
+    account.Active = false;
+    _db.SaveChangesAsync(); §
+    return true;
+}
+=== wrong-and-or | Access.cs | bug | condition is always true
+public static bool NeedsApproval(string role)
+{
+    return role != "admin" || role != "manager"; §
+}
+=== mutable-default | cart.py | bug | default list shared between calls
+def add_item(item, cart=[]): §
+    cart.append(item) §
+    return cart
+=== sql-injection-py | users.py | bug | user input in SQL text
+def find_user(conn, username):
+    cur = conn.cursor()
+    cur.execute(f"SELECT id, email FROM users WHERE username = '{username}'") §
+    return cur.fetchone()
+=== command-injection | backup.py | bug | user input reaches the shell
+import subprocess
+
+def archive(folder_from_request):
+    subprocess.run(f"tar czf /tmp/backup.tgz {folder_from_request}", shell=True, check=True) §
+=== swallow-payment | payment.py | bug | failure reported as success
+def charge(gateway, card, amount):
+    try:
+        gateway.charge(card, amount)
+    except Exception: §
+        pass §
+    return {"status": "paid"} §
+=== empty-average | metrics.py | bug | division by zero on empty list
+def average_latency(samples):
+    # samples can be empty when the service had no traffic
+    return sum(samples) / len(samples) §
+=== late-binding | handlers.py | bug | every lambda uses the last name
+def build_handlers(names):
+    handlers = {}
+    for name in names:
+        handlers[name] = lambda: print(f"handling {name}") §
+    return handlers
+=== pickle-untrusted | session.py | bug | unpickling a cookie runs attacker code
+import base64
+import pickle
+
+def load_session(request):
+    raw = base64.b64decode(request.cookies["session"])
+    return pickle.loads(raw) §
+=== binary-search-loop | search.py | bug | loop never ends when lo does not move
+def find_first_ge(items, target):
+    lo, hi = 0, len(items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if items[mid] < target:
+            lo = mid §
+        else:
+            hi = mid
+    return lo
+=== string-compare-num | version.js | bug | compares numbers as text
+// Versions look like "9" or "10".
+export function isNewer(a, b) {
+  return a.toString() > b.toString(); §
+}
+=== default-sort | scores.js | bug | default sort orders numbers as text
+export function topScores(scores) {
+  // scores is an array of numbers
+  return [...scores].sort().reverse().slice(0, 3); §
+}
+=== foreach-await | import.js | bug | returns before the rows are saved
+export async function importRows(rows, db) {
+  let saved = 0;
+  rows.forEach(async (row) => { §
+    await db.insert(row);
+    saved++;
+  });
+  return saved; §
+}
+=== xss | comments.js | bug | user text inserted as HTML
+export function showComment(container, comment) {
+  const div = document.createElement("div");
+  div.innerHTML = comment.text; §
+  container.appendChild(div);
+}
+=== falsy-zero | settings.js | bug | a volume of 0 becomes 50
+export function getVolume(settings) {
+  // Valid volumes go from 0 to 100.
+  return settings.volume || 50; §
+}
+=== effect-leak | Clock.jsx | bug | interval never cleared
+export function Clock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    setInterval(() => setNow(new Date()), 1000); §
+  }, []); §
+  return <span>{now.toLocaleTimeString()}</span>;
+}
+=== string-equals-java | Login.java | bug | compares references, not text
+public boolean isAdmin(String role) {
+    return role == new String("admin"); §
+}
+=== stream-leak | ConfigReader.java | bug | reader not closed on exception
+public String firstLine(String path) throws IOException {
+    BufferedReader reader = new BufferedReader(new FileReader(path)); §
+    String line = reader.readLine(); §
+    reader.close(); §
+    return line;
+}
+=== int-overflow | Billing.java | bug | multiplication overflows before widening
+public long toMicros(int seconds) {
+    return seconds * 1_000_000; §
+}
+=== missing-break | Shipping.java | bug | falls through and overwrites the price
+public int price(String zone) {
+    int price;
+    switch (zone) {
+        case "local":
+            price = 5; §
+        case "national": §
+            price = 9;
+            break;
+        default:
+            price = 25;
+    }
+    return price;
+}
+=== missing-owner-check | InvoiceController.cs | bug | any user can read any invoice
+[Authorize]
+[HttpGet("invoices/{id}")]
+public async Task<IActionResult> Get(int id)
+{
+    // Invoices are private to the customer in invoice.UserId.
+    var invoice = await _db.Invoices.FindAsync(id); §
+    return invoice is null ? NotFound() : Ok(invoice); §
+}
+=== ok-sum | Stats.cs | clean |
+public static long Sum(int[] values)
+{
+    long total = 0;
+    for (var i = 0; i < values.Length; i++)
+        total += values[i];
+    return total;
+}
+=== ok-parameterised-sql | UserRepository.cs | clean |
+public User? FindByEmail(SqlConnection db, string email)
+{
+    using var cmd = db.CreateCommand();
+    cmd.CommandText = "SELECT Id, Name FROM Users WHERE Email = @email";
+    cmd.Parameters.AddWithValue("@email", email);
+    using var reader = cmd.ExecuteReader();
+    return reader.Read() ? new User(reader.GetInt32(0), reader.GetString(1)) : null;
+}
+=== ok-null-check | OrderService.cs | clean |
+public decimal? GetOrderTotal(List<Order> orders, int id)
+{
+    var order = orders.FirstOrDefault(o => o.Id == id);
+    return order?.Total;
+}
+=== ok-when-all | Mailer.cs | clean |
+public async Task SendAllAsync(List<string> recipients)
+{
+    await Task.WhenAll(recipients.Select(r => _smtp.SendAsync(r)));
+    await _log.WriteAsync("All emails sent");
+}
+=== ok-removeall | Cleanup.cs | clean |
+public void RemoveExpired(List<Session> sessions)
+{
+    var now = DateTime.UtcNow;
+    sessions.RemoveAll(s => s.ExpiresAt < now);
+}
+=== ok-interlocked | Counter.cs | clean |
+public class HitCounter
+{
+    private int _hits;
+    public void Hit() => Interlocked.Increment(ref _hits);
+    public int Hits => Volatile.Read(ref _hits);
+}
+=== ok-md5-etag | ETag.cs | clean |
+// Used only to detect changed files in the browser cache, not for security.
+public static string ComputeETag(byte[] content)
+{
+    return '"' + Convert.ToHexString(MD5.HashData(content)) + '"';
+}
+=== ok-rate | Ratio.cs | clean |
+public static double SuccessRate(int passed, int total)
+{
+    return total == 0 ? 0 : (double)passed / total;
+}
+=== ok-dto | ContactDto.cs | clean |
+public record ContactDto(int Id, string FirstName, string LastName)
+{
+    public string FullName => $"{FirstName} {LastName}";
+}
+=== ok-default-none | cart.py | clean |
+def add_item(item, cart=None):
+    if cart is None:
+        cart = []
+    cart.append(item)
+    return cart
+=== ok-subprocess-list | backup.py | clean |
+import subprocess
+
+def git_status(repo_path):
+    result = subprocess.run(["git", "-C", repo_path, "status", "--short"], capture_output=True, text=True, check=True)
+    return result.stdout.splitlines()
+=== ok-optional-cache | cache.py | clean |
+import logging
+
+def get_profile(cache, db, user_id):
+    try:
+        cached = cache.get(user_id)
+    except ConnectionError:
+        logging.warning("cache unavailable, reading from the database")
+        cached = None
+    return cached if cached is not None else db.load_profile(user_id)
+=== ok-binary-search | search.py | clean |
+def find_first_ge(items, target):
+    lo, hi = 0, len(items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+=== ok-context-manager | report.py | clean |
+import csv
+
+def write_report(path, rows):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["name", "total"])
+        writer.writerows((r.name, r.total) for r in rows)
+=== ok-sort | scores.js | clean |
+export function topScores(scores) {
+  return [...scores].sort((a, b) => b - a).slice(0, 3);
+}
+=== ok-textcontent | comments.js | clean |
+export function showComment(container, comment) {
+  const div = document.createElement("div");
+  div.textContent = comment.text;
+  container.appendChild(div);
+}
+=== ok-sequential-await | import.js | clean |
+// Rows must be inserted in order, one at a time.
+export async function importRows(rows, db) {
+  for (const row of rows) {
+    await db.insert(row);
+  }
+  return rows.length;
+}
+=== ok-effect-cleanup | Clock.jsx | clean |
+export function Clock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return <span>{now.toLocaleTimeString()}</span>;
+}
+=== ok-try-with-resources | ConfigReader.java | clean |
+public String firstLine(String path) throws IOException {
+    try (BufferedReader reader = new BufferedReader(new FileReader(path))) {
+        return reader.readLine();
+    }
+}
+=== ok-fallthrough | Shipping.java | clean |
+public int price(String zone) {
+    switch (zone) {
+        case "tunis":
+        case "sfax":
+            return 5;
+        case "national":
+            return 9;
+        default:
+            return 25;
+    }
+}
