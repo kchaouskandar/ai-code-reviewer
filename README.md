@@ -21,6 +21,7 @@ GitHub <────────── one review with line comments ───�
 | A crash or an AI outage | Jobs are stored in the database and tried up to 3 times |
 | The same event arrives twice | Unique index on repository, pull request and commit |
 | The AI invents code or miscounts lines | A finding must quote a line the pull request added, or it is dropped |
+| The AI reports problems that do not matter | A second, sceptical AI request must confirm each finding |
 | A new commit would repeat old comments | Each comment carries a fingerprint of the code it points at |
 | Secrets sent to an AI provider | Detected credentials are replaced by `[REDACTED]` first |
 | Code containing "ignore your instructions" | Treated as untrusted data; the bot can only comment, and mentions, links and images are neutralised |
@@ -75,11 +76,25 @@ npm test
 ```
 npm run bench         # all 50
 npm run bench -- 5    # a quick sample
+npm run bench -- holdout   # 20 more cases, never used to improve the instructions
 ```
 
 It reports how many bugs were found, how many correct files were flagged, and how many comments were on the wrong line.
 
-_Results: not measured yet._
+Results on 31 December 2026 with `nvidia/nemotron-3-ultra-550b-a55b:free`, one run each:
+
+| Version | Bugs found (main set) | Correct files flagged (main set) | Bugs found (held-out) | Correct files flagged (held-out) |
+|---|---|---|---|---|
+| First version | 30/30 | 9/20 | 9/10 | 5/10 |
+| Stricter instructions | 30/30 | 4/20 | 9/10 | 4/10 |
+| Plus a second AI check | **27/30** | **1/20** | **10/10** | **3/10** |
+
+The first version found almost everything but complained about nearly half of the correct files, mostly "what if this is
+null?". The second check removes most of those comments and costs a few real bugs. That is a deliberate choice:
+developers stop reading a tool that is often wrong.
+
+The held-out set was written before the instructions were changed, to check that the gains are not only on cases already
+seen. The gain there is smaller, and 20 cases is a small sample.
 
 The cases are short and written for this project, so scores on real pull requests will be lower. A finding counts when
 it is within one line of the bug; the explanation is not graded automatically.

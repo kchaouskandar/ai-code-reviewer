@@ -1,0 +1,146 @@
+# Written before the instructions were tuned, and never used to tune them. Same format as cases.txt.
+=== retry-swallows | client.ts | bug | returns undefined after the last failed attempt
+export async function fetchWithRetry(url: string): Promise<Response> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await fetch(url);
+    } catch (error) {
+      console.warn("retrying", error); §
+    }
+  }
+  return undefined as unknown as Response; §
+}
+=== cache-key | prices.py | bug | currency missing from the cache key
+def get_price(cache, api, product_id, currency):
+    key = f"price:{product_id}" §
+    price = cache.get(key)
+    if price is None:
+        price = api.fetch_price(product_id, currency)
+        cache.set(key, price, ttl=3600) §
+    return price
+=== pagination-skip | Page.cs | bug | first page skips the first items
+// page starts at 1.
+public static List<T> GetPage<T>(IEnumerable<T> items, int page, int size)
+{
+    return items.Skip(page * size).Take(size).ToList(); §
+}
+=== nullable-documented | Greeting.java | bug | nickname is documented as nullable
+/** @param nickname may be null when the user has not chosen one */
+public String greet(String name, String nickname) {
+    if (nickname.isEmpty()) { §
+        return "Hello " + name;
+    }
+    return "Hello " + nickname;
+}
+=== transfer-not-atomic | transfer.py | bug | money lost if the second update fails
+def transfer(conn, source, target, amount):
+    cur = conn.cursor()
+    cur.execute("UPDATE accounts SET balance = balance - %s WHERE id = %s", (amount, source))
+    conn.commit() §
+    cur.execute("UPDATE accounts SET balance = balance + %s WHERE id = %s", (amount, target))
+    conn.commit()
+=== month-index | dates.js | bug | JavaScript months start at 0
+// parts comes from an ISO date such as "2026-12-31".
+export function parseDate(text) {
+  const [year, month, day] = text.split("-").map(Number);
+  return new Date(year, month, day); §
+}
+=== token-in-log | auth.ts | bug | password written to the log
+export async function login(email: string, password: string) {
+  logger.info("login attempt", { email, password }); §
+  const user = await users.findByEmail(email);
+  return user !== null && (await verify(password, user.passwordHash));
+}
+=== check-then-act | Coupons.cs | bug | two requests can both use the coupon
+// A coupon can be used only once. Requests run in parallel.
+public async Task<bool> RedeemAsync(string code)
+{
+    var coupon = await _db.Coupons.SingleAsync(c => c.Code == code);
+    if (coupon.Used) return false; §
+    coupon.Used = true; §
+    await _db.SaveChangesAsync(); §
+    return true;
+}
+=== shallow-copy | grid.py | bug | every row is the same list
+def empty_grid(width, height):
+    grid = [[0] * width] * height §
+    return grid
+=== stale-state | Counter.jsx | bug | both updates use the old value
+export function AddTwo() {
+  const [count, setCount] = useState(0);
+  function addTwo() {
+    setCount(count + 1); §
+    setCount(count + 1); §
+  }
+  return <button onClick={addTwo}>{count}</button>;
+}
+=== ok-slug | slug.ts | clean |
+export function slugify(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+=== ok-group | orders.py | clean |
+from collections import defaultdict
+
+def group_by_customer(orders):
+    groups = defaultdict(list)
+    for order in orders:
+        groups[order.customer_id].append(order)
+    return dict(groups)
+=== ok-page | Page.cs | clean |
+// page starts at 1.
+public static List<T> GetPage<T>(IEnumerable<T> items, int page, int size)
+{
+    return items.Skip((page - 1) * size).Take(size).ToList();
+}
+=== ok-transaction | transfer.py | clean |
+def transfer(conn, source, target, amount):
+    # "with conn" commits on success and rolls back on any error.
+    with conn:
+        cur = conn.cursor()
+        cur.execute("UPDATE accounts SET balance = balance - %s WHERE id = %s", (amount, source))
+        cur.execute("UPDATE accounts SET balance = balance + %s WHERE id = %s", (amount, target))
+=== ok-join | Names.java | clean |
+public String joinNames(List<Person> people) {
+    return people.stream()
+        .map(Person::getName)
+        .sorted()
+        .collect(Collectors.joining(", "));
+}
+=== ok-fetch-json | users.ts | clean |
+export async function loadUser(id: number): Promise<User> {
+  const response = await fetch(`/api/users/${id}`);
+  if (!response.ok) throw new Error(`Could not load user ${id}: ${response.status}`);
+  return response.json();
+}
+=== ok-functional-state | Counter.jsx | clean |
+export function AddTwo() {
+  const [count, setCount] = useState(0);
+  function addTwo() {
+    setCount((c) => c + 1);
+    setCount((c) => c + 1);
+  }
+  return <button onClick={addTwo}>{count}</button>;
+}
+=== ok-read-file | Settings.cs | clean |
+public static async Task<Settings> LoadAsync(string path)
+{
+    await using var stream = File.OpenRead(path);
+    return await JsonSerializer.DeserializeAsync<Settings>(stream)
+        ?? throw new InvalidDataException($"{path} is empty.");
+}
+=== ok-discount | Discount.java | clean |
+public BigDecimal applyDiscount(BigDecimal price, int percent) {
+    BigDecimal factor = BigDecimal.valueOf(100 - percent).movePointLeft(2);
+    return price.multiply(factor).setScale(2, RoundingMode.HALF_UP);
+}
+=== ok-count-words | words.py | clean |
+def count_words(path):
+    counts = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            for word in line.lower().split():
+                counts[word] = counts.get(word, 0) + 1
+    return counts

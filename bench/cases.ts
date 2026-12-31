@@ -5,8 +5,8 @@ export type Case = { id: string; file: FileDiff; hasBug: boolean; bugLines: numb
 
 const BUG_MARK = " §";
 
-export function loadCases(): Case[] {
-  const text = readFileSync(new URL("cases.txt", import.meta.url), "utf8");
+export function loadCases(name: "cases" | "holdout" = "cases"): Case[] {
+  const text = readFileSync(new URL(`${name}.txt`, import.meta.url), "utf8");
   return `\n${text}`.split("\n=== ").slice(1).map((block) => {
     const [head = "", ...code] = block.trimEnd().split("\n");
     const [id = "", path = "", kind] = head.split("|").map((part) => part.trim());

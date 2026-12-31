@@ -78,7 +78,11 @@ async function send({ sha = "sha1", action = "opened", draft = false, secret = S
   });
   return response.statusCode;
 }
-const ask = async () => ({ text: answer, tokens: 15 });
+// The second check confirms everything here; the unit tests cover a refusal.
+const ask = async (system: string) =>
+  system.includes('"verdicts"')
+    ? { text: '{"verdicts":[{"id":0,"real":true}]}', tokens: 5 }
+    : { text: answer, tokens: 10 };
 const work = () => runNextJob(jobs, github, ask);
 
 test("comments on the buggy line with safe text", async () => {

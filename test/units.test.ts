@@ -79,9 +79,10 @@ const finding = (change: object = {}) =>
     ],
   });
 
-async function review(answer: string, files = [code]) {
+async function review(answer: string, files = [code], real = true) {
   const sent: string[] = [];
-  const result = await reviewWithAi(async (_system, user) => {
+  const result = await reviewWithAi(async (system, user) => {
+    if (system.includes('"verdicts"')) return { text: JSON.stringify({ verdicts: [{ id: 0, real }] }), tokens: 1 };
     sent.push(user);
     return { text: answer, tokens: 1 };
   }, files);
@@ -111,6 +112,11 @@ for (const broken of ["Looks good to me!", '{"findings": [', '{"result": 1}', ""
   test(`ai: "${broken}" is an error, not a clean review`, () => assert.rejects(review(broken)));
 }
 
+test("ai: drops a finding that the second check does not confirm", async () => {
+  assert.equal((await review(finding())).findings.length, 1);
+  assert.equal((await review(finding(), [code], false)).findings.length, 0);
+});
+
 test("ai: never receives secrets", async () => {
   const { sent } = await review('{"findings":[]}', [fileOf(leaks[0]!)]);
   assert.match(sent[0]!, /\[REDACTED\]/);
@@ -125,9 +131,9 @@ test("ai: splits large changes and reports what it skipped", async () => {
 });
 
 test("benchmark: all cases are well formed", () => {
-  const cases = loadCases();
-  assert.equal(cases.length, 50);
-  for (const c of cases) {
+  assert.equal(loadCases().length, 50);
+  assert.equal(loadCases("holdout").length, 20);
+  for (const c of [...loadCases(), ...loadCases("holdout")]) {
     assert.equal(c.hasBug, c.bugLines.length > 0, c.id);
     assert.ok(!c.file.lines.some((l) => l.text.includes("§")), c.id);
   }
